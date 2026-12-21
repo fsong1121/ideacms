@@ -14,6 +14,15 @@ namespace app\common\logic\admin;
 class Config extends Base
 {
     /**
+     * 允许的上传后缀（与 Upload 控制器中的硬编码白名单保持一致）
+     */
+    private const ALLOW_EXT = [
+        'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'ico', 'psd',
+        'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+        'mp3', 'mp4', 'avi', 'mov', 'zip', 'rar', '7z', 'gz'
+    ];
+
+    /**
      * 保存网站设置
      * @param $param
      * @return array
@@ -21,49 +30,39 @@ class Config extends Base
     public function saveSite($param) : array
     {
         try {
-            $code = "return [
-                'url' => '" . $param['m_url'] . "',
-                'title' => '" . $param['title'] . "',
-                'logo' => '" . $param['logo'] . "',
-                'name' => '" . $param['name'] . "',
-                'phone' => '" . $param['phone'] . "',
-                'tel' => '" . $param['tel'] . "',
-                'openid' => '" . $param['openid'] . "',
-                'qq' => '" . $param['qq'] . "',
-                'template' => '" . $param['template'] . "',
-                'keywords' => '" . $param['keywords'] . "',
-                'description' => '" . $param['description'] . "',
-                'company' => '" . $param['company'] . "',
-                'record' => '" . $param['record'] . "',
-                'copyright' => '" . $param['copyright'] . "',
-                'hot_key' => '" . $param['hot_key'] . "',
-                'open_pc' => '" . $param['open_pc'] . "',
-                'app_id' => '" . $param['app_id'] . "',
-                'api_key' => '" . $param['api_key'] . "',
-                'token_ttl' => '" . $param['token_ttl'] . "',
-                'refresh_token_ttl' => '" . $param['refresh_token_ttl'] . "',
-                'user_reserved_word' => '" . $param['user_reserved_word'] . "',
-                'user_recharge' => '" . $param['user_recharge'] . "',
-                'user_recharge_gift' => '" . $param['user_recharge_gift'] . "',
-                'code_login' => '" . $param['code_login'] . "',
-                'other_login' => '" . $param['other_login'] . "',
-                'log_days' => '" . $param['log_days'] . "',
-                'map_key' => '" . $param['map_key'] . "'
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "site.php", $code);
-            if($param['cache_type']=='redis') {
-                $code = "return [
-                    'host' => '" . $param['redis_host'] . "',
-                    'port' => " . $param['redis_port'] . ",
-                    'auth' => '" . $param['redis_auth'] . "'
-                ]";
-                $code = "<?php\n " . $code . ";";
-                //file_put_contents(Env::get('config_path') . "redis.php", $code);
-            }
+            $old = (array)config('site');
+            $data = [
+                'url' => $this->cfgUrl($param['m_url'] ?? ($old['url'] ?? '')),
+                'title' => $this->cfgStr($param['title'] ?? ($old['title'] ?? '')),
+                'logo' => $this->cfgStr($param['logo'] ?? ($old['logo'] ?? '')),
+                'name' => $this->cfgStr($param['name'] ?? ($old['name'] ?? '')),
+                'phone' => $this->cfgStr($param['phone'] ?? ($old['phone'] ?? '')),
+                'tel' => $this->cfgStr($param['tel'] ?? ($old['tel'] ?? '')),
+                'openid' => $this->cfgStr($param['openid'] ?? ($old['openid'] ?? '')),
+                'qq' => $this->cfgStr($param['qq'] ?? ($old['qq'] ?? '')),
+                'template' => $this->cfgKey($param['template'] ?? ($old['template'] ?? '')),
+                'keywords' => $this->cfgStr($param['keywords'] ?? ($old['keywords'] ?? '')),
+                'description' => $this->cfgStr($param['description'] ?? ($old['description'] ?? '')),
+                'company' => $this->cfgStr($param['company'] ?? ($old['company'] ?? '')),
+                'record' => $this->cfgStr($param['record'] ?? ($old['record'] ?? '')),
+                'copyright' => $this->cfgStr($param['copyright'] ?? ($old['copyright'] ?? '')),
+                'hot_key' => $this->cfgStr($param['hot_key'] ?? ($old['hot_key'] ?? '')),
+                'open_pc' => (string)$this->cfgInt($param['open_pc'] ?? ($old['open_pc'] ?? 0), 0, 0, 1),
+                'app_id' => $this->cfgStr($param['app_id'] ?? ($old['app_id'] ?? '')),
+                'api_key' => $this->cfgStr($param['api_key'] ?? ($old['api_key'] ?? '')),
+                'token_ttl' => (string)$this->cfgInt($param['token_ttl'] ?? ($old['token_ttl'] ?? 10), 10, 1, 86400),
+                'refresh_token_ttl' => (string)$this->cfgInt($param['refresh_token_ttl'] ?? ($old['refresh_token_ttl'] ?? 20), 20, 1, 2592000),
+                'user_reserved_word' => $this->cfgStr($param['user_reserved_word'] ?? ($old['user_reserved_word'] ?? '')),
+                'user_recharge' => (string)$this->cfgInt($param['user_recharge'] ?? ($old['user_recharge'] ?? 0), 0, 0, 1),
+                'user_recharge_gift' => $this->cfgNum($param['user_recharge_gift'] ?? ($old['user_recharge_gift'] ?? '0'), '0'),
+                'code_login' => (string)$this->cfgInt($param['code_login'] ?? ($old['code_login'] ?? 0), 0, 0, 1),
+                'other_login' => (string)$this->cfgInt($param['other_login'] ?? ($old['other_login'] ?? 0), 0, 0, 1),
+                'log_days' => (string)$this->cfgInt($param['log_days'] ?? ($old['log_days'] ?? 0), 0, 0, 3650),
+                'map_key' => $this->cfgStr($param['map_key'] ?? ($old['map_key'] ?? '')),
+            ];
+            $this->writeConfigFile('site', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }
@@ -75,39 +74,47 @@ class Config extends Base
      */
     public function saveUpload($param) : array
     {
-        $denyExt = ["php","php5","php4","php3","php2","html","htm","phtml","pht","jsp","jspa","jspx","jsw","jsv","jspf","jtml","asp","aspx","asa","asax","ascx","ashx","asmx","cer","swf","htaccess"];
-        $upType = strtolower($param['uptype']);
-        foreach ($denyExt as $key => $value) {
-            if(strstr($upType,$value)) {
+        try {
+            $old = (array)config('upload');
+            $rawType = strtolower($this->cfgStr($param['uptype'] ?? ($old['uptype'] ?? '')));
+            $exts = [];
+            foreach (explode(',', $rawType) as $ext) {
+                $ext = trim($ext);
+                if (preg_match('/^[a-z0-9]{1,8}$/', $ext) && in_array($ext, self::ALLOW_EXT, true)) {
+                    $exts[$ext] = true;
+                }
+            }
+            if (empty($exts)) {
                 return fail('包含非法后缀');
             }
-        }
-        try {
-            $code = "return [
-                'uptype' => '" . $param['uptype'] . "',
-                'upsize' => '" . $param['upsize'] . "',
-                'uplocation' => '" . $param['uplocation'] . "',
-                'qiniu_ak' => '" . $param['qiniu_ak'] . "',
-                'qiniu_sk' => '" . $param['qiniu_sk'] . "',
-                'qiniu_bucket' => '" . $param['qiniu_bucket'] . "',
-                'qiniu_domain' => '" . $param['qiniu_domain'] . "',
-                'qcloud_appId' => '" . $param['qcloud_appId'] . "',
-                'qcloud_secretId' => '" . $param['qcloud_secretId'] . "',
-                'qcloud_secretKey' => '" . $param['qcloud_secretKey'] . "',
-                'qcloud_bucket' => '" . $param['qcloud_bucket'] . "',
-                'qcloud_region' => '" . $param['qcloud_region'] . "',
-                'qcloud_cosUrl' => '" . $param['qcloud_cosUrl'] . "',
-                'ali_accessKeyId' => '" . $param['ali_accessKeyId'] . "',
-                'ali_accessKeySecret' => '" . $param['ali_accessKeySecret'] . "',
-                'ali_endpoint' => '" . $param['ali_endpoint'] . "',
-                'ali_bucket' => '" . $param['ali_bucket'] . "',
-                'ali_url' => '" . $param['ali_url'] . "'
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "upload.php", $code);
+            $oldLocation = (string)($old['uplocation'] ?? '1');
+            $location = (string)($param['uplocation'] ?? $oldLocation);
+            if (!in_array($location, ['1', '2', '3', '4'], true)) {
+                $location = in_array($oldLocation, ['1', '2', '3', '4'], true) ? $oldLocation : '1';
+            }
+            $data = [
+                'uptype' => implode(',', array_keys($exts)),
+                'upsize' => (string)$this->cfgInt($param['upsize'] ?? ($old['upsize'] ?? 20), 20, 1, 1024),
+                'uplocation' => $location,
+                'qiniu_ak' => $this->cfgStr($param['qiniu_ak'] ?? ($old['qiniu_ak'] ?? '')),
+                'qiniu_sk' => $this->cfgStr($param['qiniu_sk'] ?? ($old['qiniu_sk'] ?? '')),
+                'qiniu_bucket' => $this->cfgStr($param['qiniu_bucket'] ?? ($old['qiniu_bucket'] ?? '')),
+                'qiniu_domain' => $this->cfgStr($param['qiniu_domain'] ?? ($old['qiniu_domain'] ?? '')),
+                'qcloud_appId' => $this->cfgStr($param['qcloud_appId'] ?? ($old['qcloud_appId'] ?? '')),
+                'qcloud_secretId' => $this->cfgStr($param['qcloud_secretId'] ?? ($old['qcloud_secretId'] ?? '')),
+                'qcloud_secretKey' => $this->cfgStr($param['qcloud_secretKey'] ?? ($old['qcloud_secretKey'] ?? '')),
+                'qcloud_bucket' => $this->cfgStr($param['qcloud_bucket'] ?? ($old['qcloud_bucket'] ?? '')),
+                'qcloud_region' => $this->cfgStr($param['qcloud_region'] ?? ($old['qcloud_region'] ?? '')),
+                'qcloud_cosUrl' => $this->cfgStr($param['qcloud_cosUrl'] ?? ($old['qcloud_cosUrl'] ?? '')),
+                'ali_accessKeyId' => $this->cfgStr($param['ali_accessKeyId'] ?? ($old['ali_accessKeyId'] ?? '')),
+                'ali_accessKeySecret' => $this->cfgStr($param['ali_accessKeySecret'] ?? ($old['ali_accessKeySecret'] ?? '')),
+                'ali_endpoint' => $this->cfgStr($param['ali_endpoint'] ?? ($old['ali_endpoint'] ?? '')),
+                'ali_bucket' => $this->cfgStr($param['ali_bucket'] ?? ($old['ali_bucket'] ?? '')),
+                'ali_url' => $this->cfgStr($param['ali_url'] ?? ($old['ali_url'] ?? '')),
+            ];
+            $this->writeConfigFile('upload', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }
@@ -120,33 +127,32 @@ class Config extends Base
     public function saveShop($param) : array
     {
         try {
-            $code = "return [
-                'default_stock' => '" . $param['default_stock'] . "',
-                'warning_stock' => '" . $param['warning_stock'] . "',
-                'is_exchange' => '" . $param['is_exchange'] . "',
-                'exchange_ratio' => '" . $param['exchange_ratio'] . "',
-                'mini_integral' => '" . $param['mini_integral'] . "',
-                'use_ratio' => '" . $param['use_ratio'] . "',
-                'close_time' => '" . $param['close_time'] . "',
-                'send_time' => '" . $param['send_time'] . "',
-                'finish_time' => '" . $param['finish_time'] . "',
-                'is_free_shipping' => '" . $param['is_free_shipping'] . "',
-                'free_price' => '" . $param['free_price'] . "',
-                'is_refund' => '" . $param['is_refund'] . "',
-                'refund_time' => '" . $param['refund_time'] . "',
-                'refund_name' => '" . $param['refund_name'] . "',
-                'refund_tel' => '" . $param['refund_tel'] . "',
-                'refund_address' => '" . $param['refund_address'] . "',
-                'refund_reason1' => '" . $param['refund_reason1'] . "',
-                'refund_reason2' => '" . $param['refund_reason2'] . "',
-                'is_bill' => '" . $param['is_bill'] . "',
-                'bill_time' => '" . $param['bill_time'] . "'
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "shop.php", $code);
+            $old = (array)config('shop');
+            $data = [
+                'default_stock' => $this->cfgNum($param['default_stock'] ?? ($old['default_stock'] ?? '99'), '99'),
+                'warning_stock' => $this->cfgNum($param['warning_stock'] ?? ($old['warning_stock'] ?? '5'), '5'),
+                'is_exchange' => (string)$this->cfgInt($param['is_exchange'] ?? ($old['is_exchange'] ?? 0), 0, 0, 1),
+                'exchange_ratio' => $this->cfgNum($param['exchange_ratio'] ?? ($old['exchange_ratio'] ?? '100'), '100'),
+                'mini_integral' => $this->cfgNum($param['mini_integral'] ?? ($old['mini_integral'] ?? '0'), '0'),
+                'use_ratio' => $this->cfgNum($param['use_ratio'] ?? ($old['use_ratio'] ?? '0'), '0'),
+                'close_time' => $this->cfgNum($param['close_time'] ?? ($old['close_time'] ?? '0'), '0'),
+                'send_time' => $this->cfgNum($param['send_time'] ?? ($old['send_time'] ?? '0'), '0'),
+                'finish_time' => $this->cfgNum($param['finish_time'] ?? ($old['finish_time'] ?? '0'), '0'),
+                'is_free_shipping' => (string)$this->cfgInt($param['is_free_shipping'] ?? ($old['is_free_shipping'] ?? 0), 0, 0, 1),
+                'free_price' => $this->cfgNum($param['free_price'] ?? ($old['free_price'] ?? '0'), '0'),
+                'is_refund' => (string)$this->cfgInt($param['is_refund'] ?? ($old['is_refund'] ?? 0), 0, 0, 1),
+                'refund_time' => $this->cfgNum($param['refund_time'] ?? ($old['refund_time'] ?? '0'), '0'),
+                'refund_name' => $this->cfgStr($param['refund_name'] ?? ($old['refund_name'] ?? '')),
+                'refund_tel' => $this->cfgStr($param['refund_tel'] ?? ($old['refund_tel'] ?? '')),
+                'refund_address' => $this->cfgStr($param['refund_address'] ?? ($old['refund_address'] ?? '')),
+                'refund_reason1' => $this->cfgStr($param['refund_reason1'] ?? ($old['refund_reason1'] ?? '')),
+                'refund_reason2' => $this->cfgStr($param['refund_reason2'] ?? ($old['refund_reason2'] ?? '')),
+                'is_bill' => (string)$this->cfgInt($param['is_bill'] ?? ($old['is_bill'] ?? 0), 0, 0, 1),
+                'bill_time' => $this->cfgNum($param['bill_time'] ?? ($old['bill_time'] ?? '0'), '0'),
+            ];
+            $this->writeConfigFile('shop', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }
@@ -159,25 +165,32 @@ class Config extends Base
     public function saveExpress($param) : array
     {
         try {
-            $expressArr = explode(',', $param['m_express']);
-            $code = "return [
-                'type' => '" . $param['m_type'] . "',
-                'appCode' => '" . $param['m_app_code'] . "',
-                'appSecret' => '" . $param['m_app_secret'] . "',
-                'list' => [";
-            foreach ($expressArr as $value) {
-                $expressCell = explode('|', $value);
-                $code = $code . "
-                    ['name'=>'".$expressCell[0]."','code'=>'".$expressCell[1]."'],";
+            $old = (array)config('express');
+            $data = [
+                'type' => (string)$this->cfgInt($param['m_type'] ?? ($old['type'] ?? 0), 0, 0, 2),
+                'appCode' => $this->cfgStr($param['m_app_code'] ?? ($old['appCode'] ?? '')),
+                'appSecret' => $this->cfgStr($param['m_app_secret'] ?? ($old['appSecret'] ?? '')),
+            ];
+            if (array_key_exists('m_express', $param)) {
+                $list = [];
+                foreach (explode(',', $this->cfgStr($param['m_express'])) as $row) {
+                    $cell = explode('|', $row);
+                    if (count($cell) < 2) {
+                        continue;
+                    }
+                    $name = $this->cfgStr($cell[0]);
+                    $code = preg_replace('/[^A-Za-z0-9_\-]/', '', $this->cfgStr($cell[1]));
+                    if ($name !== '' && $code !== '') {
+                        $list[] = ['name' => $name, 'code' => $code];
+                    }
+                }
+                $data['list'] = $list;
+            } else {
+                $data['list'] = $old['list'] ?? [];
             }
-            $code = $code . "
-                ]
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "express.php", $code);
+            $this->writeConfigFile('express', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }
@@ -190,31 +203,32 @@ class Config extends Base
     public function savePay($param) : array
     {
         try {
-            $code = "return [
+            $old = (array)config('pay');
+            $oldWechat = (array)($old['wechat_pay'] ?? []);
+            $oldAli = (array)($old['ali_pay'] ?? []);
+            $data = [
                 'wechat_pay' => [
-                    'open' => " . $param['m_wechat_pay'] . ",
-                    'mchid' => '" . $param['m_wechat_mchid'] . "',
-                    'key' => '" . $param['m_wechat_key'] . "',
-                    'apiclient_cert' => '" . $param['m_wechat_apiclient_cert'] . "',
-                    'apiclient_key' => '" . $param['m_wechat_apiclient_key'] . "',
-                    'notify_url' => '" . $param['m_wechat_notify_url'] . "'
+                    'open' => $this->cfgInt($param['m_wechat_pay'] ?? ($oldWechat['open'] ?? 0), 0, 0, 1),
+                    'mchid' => $this->cfgStr($param['m_wechat_mchid'] ?? ($oldWechat['mchid'] ?? '')),
+                    'key' => $this->cfgStr($param['m_wechat_key'] ?? ($oldWechat['key'] ?? '')),
+                    'apiclient_cert' => $this->cfgStr($param['m_wechat_apiclient_cert'] ?? ($oldWechat['apiclient_cert'] ?? '')),
+                    'apiclient_key' => $this->cfgStr($param['m_wechat_apiclient_key'] ?? ($oldWechat['apiclient_key'] ?? '')),
+                    'notify_url' => $this->cfgStr($param['m_wechat_notify_url'] ?? ($oldWechat['notify_url'] ?? '')),
                 ],
                 'ali_pay' => [
-                     'open' => " . $param['m_ali_pay'] . ",
-                     'app_id' => '" . $param['m_ali_app_id'] . "',
-                     'public_key' => '" . $param['m_ali_public_key'] . "',
-                     'private_key' => '" . $param['m_ali_private_key'] . "',
-                     'notify_url' => '" . $param['m_ali_notify_url'] . "',
-                     'return_url' => '" . $param['m_ali_return_url'] . "',
-                 ],
-                 'balance_pay' => " . $param['m_balance_pay'] . ",
-                 'cod_pay' => " . $param['m_cod_pay'] . "
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "pay.php", $code);
+                    'open' => $this->cfgInt($param['m_ali_pay'] ?? ($oldAli['open'] ?? 0), 0, 0, 1),
+                    'app_id' => $this->cfgStr($param['m_ali_app_id'] ?? ($oldAli['app_id'] ?? '')),
+                    'public_key' => $this->cfgText($param['m_ali_public_key'] ?? ($oldAli['public_key'] ?? '')),
+                    'private_key' => $this->cfgText($param['m_ali_private_key'] ?? ($oldAli['private_key'] ?? '')),
+                    'notify_url' => $this->cfgStr($param['m_ali_notify_url'] ?? ($oldAli['notify_url'] ?? '')),
+                    'return_url' => $this->cfgStr($param['m_ali_return_url'] ?? ($oldAli['return_url'] ?? '')),
+                ],
+                'balance_pay' => $this->cfgInt($param['m_balance_pay'] ?? ($old['balance_pay'] ?? 0), 0, 0, 1),
+                'cod_pay' => $this->cfgInt($param['m_cod_pay'] ?? ($old['cod_pay'] ?? 0), 0, 0, 1),
+            ];
+            $this->writeConfigFile('pay', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }
@@ -227,18 +241,17 @@ class Config extends Base
     public function saveSms($param) : array
     {
         try {
-            $code = "return [
-                'type' => " . $param['m_type'] . ",
-                'appCode' => '" . $param['m_app_code'] . "',
-                'appSecret' => '" . $param['m_app_secret'] . "',
-                'signId' => '" . $param['m_sign_id'] . "',
-                'codeTemplateId' => '" . $param['m_code_template_id'] . "'
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "sms.php", $code);
+            $old = (array)config('sms');
+            $data = [
+                'type' => $this->cfgInt($param['m_type'] ?? ($old['type'] ?? 0), 0, 0, 9),
+                'appCode' => $this->cfgStr($param['m_app_code'] ?? ($old['appCode'] ?? '')),
+                'appSecret' => $this->cfgStr($param['m_app_secret'] ?? ($old['appSecret'] ?? '')),
+                'signId' => $this->cfgStr($param['m_sign_id'] ?? ($old['signId'] ?? '')),
+                'codeTemplateId' => $this->cfgStr($param['m_code_template_id'] ?? ($old['codeTemplateId'] ?? '')),
+            ];
+            $this->writeConfigFile('sms', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }
@@ -251,28 +264,30 @@ class Config extends Base
     public function saveWechat($param) : array
     {
         try {
-            $code = "return [
+            $old = (array)config('wechat');
+            $oldMp = (array)($old['mp'] ?? []);
+            $oldMini = (array)($old['miniapp'] ?? []);
+            $oldOpen = (array)($old['open'] ?? []);
+            $data = [
                 'mp' => [
-                    'title' => '" . $param['m_title'] . "',
-                    'appid' => '" . $param['m_appid'] . "',
-                    'appsecret' => '" . $param['m_appsecret'] . "'
+                    'title' => $this->cfgStr($param['m_title'] ?? ($oldMp['title'] ?? '')),
+                    'appid' => $this->cfgStr($param['m_appid'] ?? ($oldMp['appid'] ?? '')),
+                    'appsecret' => $this->cfgStr($param['m_appsecret'] ?? ($oldMp['appsecret'] ?? '')),
                 ],
                 'miniapp' => [
-                    'title' => '" . $param['m_miniapp_title'] . "',
-                    'appid' => '" . $param['m_miniapp_appid'] . "',
-                    'appsecret' => '" . $param['m_miniapp_appsecret'] . "',
-                    'auto_send' => '" . $param['m_auto_send'] . "'
-                 ],
-                 'open' => [
-                    'appid' => '" . $param['m_open_appid'] . "',
-                    'appsecret' => '" . $param['m_open_appsecret'] . "'
+                    'title' => $this->cfgStr($param['m_miniapp_title'] ?? ($oldMini['title'] ?? '')),
+                    'appid' => $this->cfgStr($param['m_miniapp_appid'] ?? ($oldMini['appid'] ?? '')),
+                    'appsecret' => $this->cfgStr($param['m_miniapp_appsecret'] ?? ($oldMini['appsecret'] ?? '')),
+                    'auto_send' => $this->cfgStr($param['m_auto_send'] ?? ($oldMini['auto_send'] ?? '0')),
                 ],
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "wechat.php", $code);
+                'open' => [
+                    'appid' => $this->cfgStr($param['m_open_appid'] ?? ($oldOpen['appid'] ?? '')),
+                    'appsecret' => $this->cfgStr($param['m_open_appsecret'] ?? ($oldOpen['appsecret'] ?? '')),
+                ],
+            ];
+            $this->writeConfigFile('wechat', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }
@@ -285,17 +300,14 @@ class Config extends Base
     public function saveAgreement($param) : array
     {
         try {
-            $userInfo = str_replace("'", "", $param['m_user_info']);
-            $privacyInfo = str_replace("'", "", $param['m_privacy_info']);
-            $code = "return [
-                'user' => '" . $userInfo . "',
-                'privacy' => '" . $privacyInfo . "'
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "agreement.php", $code);
+            $old = (array)config('agreement');
+            $data = [
+                'user' => $this->cfgText($param['m_user_info'] ?? ($old['user'] ?? '')),
+                'privacy' => $this->cfgText($param['m_privacy_info'] ?? ($old['privacy'] ?? '')),
+            ];
+            $this->writeConfigFile('agreement', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }
@@ -308,39 +320,26 @@ class Config extends Base
     public function saveMessage($param) : array
     {
         try {
-            $code = "return [
-                'sms_user_pay' => '" . $param['sms_user_pay'] . "',
-                'sms_user_send' => '" . $param['sms_user_send'] . "',
-                'sms_user_refund' => '" . $param['sms_user_refund'] . "',
-                'sms_user_pay_id' => '" . $param['sms_user_pay_id'] . "',
-                'sms_user_send_id' => '" . $param['sms_user_send_id'] . "',
-                'sms_user_refund_id' => '" . $param['sms_user_refund_id'] . "',
-                'sms_store_pay' => '" . $param['sms_store_pay'] . "',
-                'sms_store_refund' => '" . $param['sms_store_refund'] . "',
-                'sms_store_pay_id' => '" . $param['sms_store_pay_id'] . "',
-                'sms_store_refund_id' => '" . $param['sms_store_refund_id'] . "',
-                'gzh_user_pay' => '" . $param['gzh_user_pay'] . "',
-                'gzh_user_send' => '" . $param['gzh_user_send'] . "',
-                'gzh_user_refund' => '" . $param['gzh_user_refund'] . "',
-                'gzh_user_pay_id' => '" . $param['gzh_user_pay_id'] . "',
-                'gzh_user_send_id' => '" . $param['gzh_user_send_id'] . "',
-                'gzh_user_refund_id' => '" . $param['gzh_user_refund_id'] . "',
-                'gzh_store_pay' => '" . $param['gzh_store_pay'] . "',
-                'gzh_store_refund' => '" . $param['gzh_store_refund'] . "',
-                'gzh_store_pay_id' => '" . $param['gzh_store_pay_id'] . "',
-                'gzh_store_refund_id' => '" . $param['gzh_store_refund_id'] . "',
-                'miniapp_user_pay' => '" . $param['miniapp_user_pay'] . "',
-                'miniapp_user_send' => '" . $param['miniapp_user_send'] . "',
-                'miniapp_user_refund' => '" . $param['miniapp_user_refund'] . "',
-                'miniapp_user_pay_id' => '" . $param['miniapp_user_pay_id'] . "',
-                'miniapp_user_send_id' => '" . $param['miniapp_user_send_id'] . "',
-                'miniapp_user_refund_id' => '" . $param['miniapp_user_refund_id'] . "'
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "message.php", $code);
+            $old = (array)config('message');
+            $fields = [
+                'sms_user_pay', 'sms_user_send', 'sms_user_refund',
+                'sms_user_pay_id', 'sms_user_send_id', 'sms_user_refund_id',
+                'sms_store_pay', 'sms_store_refund',
+                'sms_store_pay_id', 'sms_store_refund_id',
+                'gzh_user_pay', 'gzh_user_send', 'gzh_user_refund',
+                'gzh_user_pay_id', 'gzh_user_send_id', 'gzh_user_refund_id',
+                'gzh_store_pay', 'gzh_store_refund',
+                'gzh_store_pay_id', 'gzh_store_refund_id',
+                'miniapp_user_pay', 'miniapp_user_send', 'miniapp_user_refund',
+                'miniapp_user_pay_id', 'miniapp_user_send_id', 'miniapp_user_refund_id'
+            ];
+            $data = [];
+            foreach ($fields as $field) {
+                $data[$field] = $this->cfgStr($param[$field] ?? ($old[$field] ?? ''));
+            }
+            $this->writeConfigFile('message', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }

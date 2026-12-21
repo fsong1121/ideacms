@@ -75,4 +75,115 @@ class Base extends BaseLogic
         }
         return success();
     }
+
+    /**
+     * 安全写入 config 目录下的 PHP 配置文件
+     * 使用 var_export 生成数组，避免请求参数被当作 PHP 代码执行
+     * @param string $name 配置文件名（不含 .php）
+     * @param array $data 配置数据
+     * @throws \RuntimeException
+     */
+    protected function writeConfigFile(string $name, array $data) : void
+    {
+        $file = rtrim(config_path(), '/\\') . DIRECTORY_SEPARATOR . $name . '.php';
+        $code = "<?php\n// 由后台设置生成，请勿手工修改\nreturn " . var_export($data, true) . ";\n";
+        $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (file_put_contents($tmp, $code, LOCK_EX) === false) {
+            throw new \RuntimeException('配置文件写入失败');
+        }
+        if (!@rename($tmp, $file)) {
+            @unlink($file);
+            if (!@rename($tmp, $file)) {
+                @unlink($tmp);
+                throw new \RuntimeException('配置文件写入失败');
+            }
+        }
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($file, true);
+        }
+    }
+
+    /**
+     * 单行字符串（去除空字节和换行）
+     * @param mixed $value
+     * @param string $default
+     * @return string
+     */
+    protected function cfgStr($value, string $default = '') : string
+    {
+        if (is_array($value) || is_object($value)) {
+            return $default;
+        }
+        return str_replace(["\0", "\r", "\n"], '', (string)$value);
+    }
+
+    /**
+     * 多行文本（保留换行，如支付证书、协议内容），仅去除空字节
+     * @param mixed $value
+     * @param string $default
+     * @return string
+     */
+    protected function cfgText($value, string $default = '') : string
+    {
+        if (is_array($value) || is_object($value)) {
+            return $default;
+        }
+        return str_replace("\0", '', (string)$value);
+    }
+
+    /**
+     * 仅保留可用于标识/目录名的字符
+     * @param mixed $value
+     * @param string $default
+     * @return string
+     */
+    protected function cfgKey($value, string $default = '') : string
+    {
+        $value = preg_replace('/[^A-Za-z0-9_\-.]/', '', $this->cfgStr($value));
+        $value = str_replace('..', '', (string)$value);
+        return $value === '' ? $default : $value;
+    }
+
+    /**
+     * 整数并限定范围
+     * @param mixed $value
+     * @param int $default
+     * @param int $min
+     * @param int $max
+     * @return int
+     */
+    protected function cfgInt($value, int $default = 0, int $min = PHP_INT_MIN, int $max = PHP_INT_MAX) : int
+    {
+        if ($value === null || $value === '' || !is_numeric($value)) {
+            $value = $default;
+        }
+        return max($min, min($max, (int)$value));
+    }
+
+    /**
+     * 数字字符串（保留小数），非法值回退默认值
+     * @param mixed $value
+     * @param string $default
+     * @return string
+     */
+    protected function cfgNum($value, string $default = '0') : string
+    {
+        $value = trim($this->cfgStr($value));
+        if ($value === '' || !is_numeric($value)) {
+            return $default;
+        }
+        return $value;
+    }
+
+    /**
+     * URL 校验，非法值回退默认值
+     * @param mixed $value
+     * @param string $default
+     * @return string
+     */
+    protected function cfgUrl($value, string $default = '') : string
+    {
+        $value = $this->cfgStr($value);
+        return filter_var($value, FILTER_VALIDATE_URL) ? $value : $default;
+    }
 }

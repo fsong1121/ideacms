@@ -21,19 +21,18 @@ class Setting extends Base
     public function saveTheme($param) : array
     {
         try {
-            $code = "return [
-                'theme' => '" . $param['theme'] . "',
-                'open_card' => '" . config('setting.open_card') . "',
-                'card_pic' => '" . config('setting.card_pic') . "',
-                'card_url1' => '" . config('setting.card_url1') . "',
-                'card_url2' => '" . config('setting.card_url2') . "',
-                'category_type' => '" . config('setting.category_type') . "'
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "setting.php", $code);
+            $old = (array)config('setting');
+            $data = [
+                'theme' => $this->cfgKey($param['theme'] ?? ($old['theme'] ?? '')),
+                'open_card' => $this->cfgStr($old['open_card'] ?? ''),
+                'card_pic' => $this->cfgStr($old['card_pic'] ?? ''),
+                'card_url1' => $this->cfgStr($old['card_url1'] ?? ''),
+                'card_url2' => $this->cfgStr($old['card_url2'] ?? ''),
+                'category_type' => $this->cfgStr($old['category_type'] ?? ''),
+            ];
+            $this->writeConfigFile('setting', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }
@@ -46,19 +45,18 @@ class Setting extends Base
     public function saveMobile($param) : array
     {
         try {
-            $code = "return [
-                'theme' => '" . config('setting.theme') . "',
-                'open_card' => '" . $param['open_card'] . "',
-                'card_pic' => '" . $param['card_pic'] . "',
-                'card_url1' => '" . $param['card_url1'] . "',
-                'card_url2' => '" . $param['card_url2'] . "',
-                'category_type' => '" . $param['category_type'] . "'
-            ]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents(config_path() . "setting.php", $code);
+            $old = (array)config('setting');
+            $data = [
+                'theme' => $this->cfgKey($old['theme'] ?? ''),
+                'open_card' => $this->cfgStr($param['open_card'] ?? ($old['open_card'] ?? '')),
+                'card_pic' => $this->cfgStr($param['card_pic'] ?? ($old['card_pic'] ?? '')),
+                'card_url1' => $this->cfgStr($param['card_url1'] ?? ($old['card_url1'] ?? '')),
+                'card_url2' => $this->cfgStr($param['card_url2'] ?? ($old['card_url2'] ?? '')),
+                'category_type' => $this->cfgStr($param['category_type'] ?? ($old['category_type'] ?? '')),
+            ];
+            $this->writeConfigFile('setting', $data);
             return success();
-        }
-        catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return fail($e->getMessage());
         }
     }

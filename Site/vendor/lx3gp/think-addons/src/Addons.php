@@ -160,52 +160,28 @@ abstract class Addons
             if (empty($name)) {
                 $name = $this->getName();
             }
-            //获取配置文件的所有信息
+            //保留现有配置（含菜单），只替换 config 部分
             $config = $this->getConfig(true);
+            $config['config'] = is_array($value) ? $value : [];
             $filePath = $this->addon_path . 'config.php';
-            $code = "return [\n";
-            $code = $code . "   'config' => [\n";
-            foreach ($value as $k => $v) {
-                $code = $code . "       '" . $k . "' => '" . $v . "',\n";
+            //使用 var_export 生成配置，避免请求参数被当作 PHP 代码执行
+            $code = "<?php\nreturn " . var_export($config, true) . ";\n";
+            $tmp = $filePath . '.' . bin2hex(random_bytes(4)) . '.tmp';
+            if (file_put_contents($tmp, $code, LOCK_EX) === false) {
+                return false;
             }
-            $code = $code . "   ]\n";
-            if(isset($config['menu'])) {
-                $code = $code . "   ,'menu' => [\n";
-                foreach ($config['menu'] as $k => $v) {
-                    if($k == 0) {
-                        $code = $code . "       [\n";
-                    } else {
-                        $code = $code . "       ,[\n";
-                    }
-                    $code = $code . "           'title'=>'".$v['title']."',\n";
-                    $code = $code . "           'url'=>'".$v['url']."',\n";
-                    $code = $code . "           'other_operation'=>'".$v['other_operation']."',\n";
-                    if(empty($v['childMenu'])) {
-                        $code = $code . "           'childMenu'=>[]";
-                    } else {
-                        $code = $code . "           'childMenu'=>[\n";
-                        foreach ($v['childMenu'] as $k1 => $v1) {
-                            if($k1 == 0) {
-                                $code = $code . "               [\n";
-                            } else {
-                                $code = $code . "               ,[\n";
-                            }
-                            $code = $code . "                   'title'=>'".$v1['title']."',\n";
-                            $code = $code . "                   'url'=>'".$v1['url']."',\n";
-                            $code = $code . "                   'other_operation'=>'".$v1['other_operation']."'\n";
-                            $code = $code . "               ]\n";
-                        }
-                        $code = $code . "           ]\n";
-                    }
-                    $code = $code . "       ]\n";
+            if (!@rename($tmp, $filePath)) {
+                @unlink($filePath);
+                if (!@rename($tmp, $filePath)) {
+                    @unlink($tmp);
+                    return false;
                 }
-                $code = $code . "   ]\n";
             }
-            $code = $code . "]";
-            $code = "<?php\n " . $code . ";";
-            file_put_contents($filePath, $code);
+            if (function_exists('opcache_invalidate')) {
+                @opcache_invalidate($filePath, true);
+            }
             return true;
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return false;
         }
     }

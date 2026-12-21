@@ -30,25 +30,14 @@ class Auth
     public function checkLogin(string $role = 'user') : bool
     {
         $result = false;
+        //清理旧版本直接保存密码哈希的 Cookie，旧的哈希凭证立即失效
+        if (Cookie::has($role . '_uid') || Cookie::has($role . '_pwd')) {
+            Cookie::delete($role . '_uid');
+            Cookie::delete($role . '_pwd');
+        }
         if(Session::has($role . '.uuid')) {
             $this->uuid = Session::get($role . '.uuid');
             $result = true;
-        } else {
-            //如果cookie存在账号就默认重新登录防止session过期频繁登录
-            if (Cookie::has($role . '_uid') && Cookie::has($role . '_pwd')) {
-                $user = Db::name($role)
-                    ->where('uid', Cookie::get($role . '_uid'))
-                    ->where('pwd', Cookie::get($role . '_pwd'))
-                    ->where('is_work', 1)
-                    ->findOrEmpty();
-                if (!empty($user)) {
-                    $this->setLogin($role, $user);
-                    $this->uuid = $user['uuid'];
-                    Cookie::set($role . '_uid', Cookie::get($role . '_uid'), 86400);
-                    Cookie::set($role . '_pwd', Cookie::get($role . '_pwd'), 86400);
-                    $result = true;
-                }
-            }
         }
         return $result;
     }
@@ -64,6 +53,10 @@ class Auth
         $result = false;
         if(!empty($userInfo)) {
             Session::set($role . '.uuid',$userInfo['uuid']);
+            //防止会话固定攻击
+            if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE) {
+                session_regenerate_id(true);
+            }
             $result = true;
         }
         return $result;
@@ -95,8 +88,6 @@ class Auth
             } else {
                 //保存登录信息
                 $this->setLogin($role,$user);
-                Cookie::set($role . '_uid', $user['uid'], 86400);
-                Cookie::set($role . '_pwd', $user['pwd'], 86400);
                 //更新登录信息
                 Db::name($role)
                     ->where('id', $user['id'])
